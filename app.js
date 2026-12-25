@@ -42,32 +42,13 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function defaultState() {
       return {
         simDay: 1,
-        totalXp: 540,
+        totalXp: 0,
         globalStreak: 0,
         lastAllCompletedDay: null,
-        categories: [
-          { id: 'cat-zihin', name: 'Zihin', power: 64, peakPower: 68, lastCompletedDay: 1, decayRate: 3.5, streak: 4, completedCount: 9 },
-          { id: 'cat-yazilim', name: 'Yazılım', power: 74, peakPower: 76, lastCompletedDay: 1, decayRate: 3.0, streak: 6, completedCount: 14 },
-          { id: 'cat-fiziksel', name: 'Fiziksel', power: 46, peakPower: 54, lastCompletedDay: 0, decayRate: 3.5, streak: 2, completedCount: 5 },
-          { id: 'cat-disiplin', name: 'Disiplin', power: 58, peakPower: 62, lastCompletedDay: 1, decayRate: 3.5, streak: 5, completedCount: 11 },
-          { id: 'cat-yaratici', name: 'Yaratıcılık', power: 42, peakPower: 48, lastCompletedDay: -1, decayRate: 2.5, streak: 1, completedCount: 4 },
-          { id: 'cat-iletisim', name: 'İletişim', power: 50, peakPower: 55, lastCompletedDay: 1, decayRate: 2.5, streak: 2, completedCount: 3 },
-          { id: 'cat-finans', name: 'Finans', power: 52, peakPower: 56, lastCompletedDay: 0, decayRate: 2.0, streak: 2, completedCount: 4 },
-          { id: 'cat-saglik', name: 'Sağlık', power: 54, peakPower: 58, lastCompletedDay: 1, decayRate: 3.0, streak: 3, completedCount: 6 },
-          { id: 'cat-kariyer', name: 'Kariyer', power: 60, peakPower: 64, lastCompletedDay: 1, decayRate: 2.5, streak: 3, completedCount: 5 },
-          { id: 'cat-sosyal', name: 'Sosyal', power: 48, peakPower: 52, lastCompletedDay: 0, decayRate: 2.0, streak: 1, completedCount: 3 },
-          { id: 'cat-hobi', name: 'Hobi', power: 44, peakPower: 50, lastCompletedDay: 0, decayRate: 1.5, streak: 1, completedCount: 2 },
-          { id: 'cat-yasam', name: 'Ev & Yaşam', power: 56, peakPower: 60, lastCompletedDay: 1, decayRate: 2.5, streak: 4, completedCount: 7 },
-        ],
-        goals: [
-          { id: 'g-1', title: 'Kitap Okuma', subtitle: 'Güncel okuma listesi', categoryId: 'cat-zihin', frequency: 'daily', unit: 'sayfa', target: 30, progress: 15, totalLogged: 185, powerGain: 4, completedOnDay: null },
-          { id: 'g-2', title: 'Kodlama & Proje', subtitle: 'Web geliştirme pratiği', categoryId: 'cat-yazilim', frequency: 'daily', unit: 'satır', target: 150, progress: 90, totalLogged: 1240, powerGain: 4, completedOnDay: null },
-          { id: 'g-3', title: 'Koşu / Antrenman', subtitle: 'Açık hava veya salon', categoryId: 'cat-fiziksel', frequency: 'weekly', unit: 'dakika', target: 120, progress: 45, totalLogged: 360, powerGain: 8, completedOnDay: null },
-          { id: 'g-4', title: 'Derin Odaklanma', subtitle: 'Bildirimsiz çalışma bloğu', categoryId: 'cat-disiplin', frequency: 'daily', unit: 'dakika', target: 60, progress: 30, totalLogged: 420, powerGain: 4, completedOnDay: null },
-          { id: 'g-5', title: 'Not & Fikir Yazısı', subtitle: 'Haftalık özet ve fikirler', categoryId: 'cat-yaratici', frequency: 'weekly', unit: 'dakika', target: 90, progress: 30, totalLogged: 210, powerGain: 8, completedOnDay: null },
-        ],
+        categories: [],
+        goals: [],
         logs: [
-          { id: 'l-1', day: 1, type: 'info', text: 'Panel hazır. 5 kategori ve 5 aktif hedef yüklendi.' },
+          { id: 'l-1', day: 1, type: 'info', text: 'Panel hazır. İlk hedefini ekleyerek başlayabilirsin.' },
         ],
       };
     }
@@ -76,19 +57,6 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (!raw || !Array.isArray(raw.categories) || !Array.isArray(raw.goals)) {
         return defaultState();
       }
-      const extraStarters = [
-        { id: 'cat-iletisim', name: 'İletişim', power: 50, peakPower: 55, lastCompletedDay: raw.simDay || 1, decayRate: 2.5, streak: 0, completedCount: 0 },
-        { id: 'cat-finans', name: 'Finans', power: 52, peakPower: 56, lastCompletedDay: raw.simDay || 1, decayRate: 2.0, streak: 0, completedCount: 0 },
-        { id: 'cat-saglik', name: 'Sağlık', power: 54, peakPower: 58, lastCompletedDay: raw.simDay || 1, decayRate: 3.0, streak: 0, completedCount: 0 },
-        { id: 'cat-kariyer', name: 'Kariyer', power: 60, peakPower: 64, lastCompletedDay: raw.simDay || 1, decayRate: 2.5, streak: 0, completedCount: 0 },
-        { id: 'cat-sosyal', name: 'Sosyal', power: 48, peakPower: 52, lastCompletedDay: raw.simDay || 1, decayRate: 2.0, streak: 0, completedCount: 0 },
-        { id: 'cat-hobi', name: 'Hobi', power: 44, peakPower: 50, lastCompletedDay: raw.simDay || 1, decayRate: 1.5, streak: 0, completedCount: 0 },
-        { id: 'cat-yasam', name: 'Ev & Yaşam', power: 56, peakPower: 60, lastCompletedDay: raw.simDay || 1, decayRate: 2.5, streak: 0, completedCount: 0 },
-      ];
-      extraStarters.forEach((extra) => {
-        const exists = raw.categories.some((c) => c.name.toLocaleLowerCase('tr-TR') === extra.name.toLocaleLowerCase('tr-TR'));
-        if (!exists) raw.categories.push(extra);
-      });
       if (typeof raw.globalStreak !== 'number') raw.globalStreak = 0;
       if (typeof raw.lastAllCompletedDay === 'undefined') raw.lastAllCompletedDay = null;
       raw.goals = raw.goals.map((g) => ({
@@ -219,14 +187,32 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return Math.round((sum / active.length) * 10) / 10;
     }
 
+    function xpNeededForLevel(level) {
+      // Her seviyede gereken XP artar (~%35 artış)
+      return Math.round((100 * Math.pow(1.35, Math.max(0, level - 1))) / 10) * 10;
+    }
+
+    function getLevelInfo(totalXp) {
+      let xp = Math.max(0, Math.round(totalXp || 0));
+      let level = 0;
+      let needed = xpNeededForLevel(1);
+      while (level < 100 && xp >= needed) {
+        xp -= needed;
+        level += 1;
+        needed = xpNeededForLevel(level + 1);
+      }
+      if (level >= 100) {
+        return { level: 100, current: needed, needed, pct: 100 };
+      }
+      return { level, current: xp, needed, pct: Math.round((xp / Math.max(1, needed)) * 100) };
+    }
+
     function getPlayerLevel() {
-      return Math.max(1, Math.floor((state.totalXp || 0) / 600) + 1);
+      return getLevelInfo(state.totalXp || 0).level;
     }
 
     function getXpProgress() {
-      const xp = state.totalXp || 0;
-      const current = xp % 600;
-      return { current, needed: 600, pct: Math.round((current / 600) * 100) };
+      return getLevelInfo(state.totalXp || 0);
     }
 
     function getRank(overall) {
@@ -370,7 +356,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           if (!runsToday) return;
 
           g.totalLogged = Math.round(((g.totalLogged || 0) + perDayAmount) * 10) / 10;
-          g.progress = Math.min(g.target, Math.round(perDayAmount * 10) / 10);
+          g.progress = Math.round(perDayAmount * 10) / 10;
           const gain = getGoalPowerGain(g, perDayAmount);
           cat.power = Math.min(100, Math.round((cat.power + gain) * 100) / 100);
           if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
@@ -423,34 +409,62 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
       if (numericAmount < 0) {
         const sub = Math.abs(numericAmount);
+        const newProgress = Math.max(0, Math.round((prevProgress - sub) * 10) / 10);
+        const actualSub = Math.round((prevProgress - newProgress) * 10) / 10;
         goal.totalLogged = Math.max(0, Math.round((prevTotal - sub) * 10) / 10);
-        goal.progress = Math.max(0, Math.round((prevProgress - sub) * 10) / 10);
+        goal.progress = newProgress;
 
-        if (wasCompleted && goal.progress < goal.target) {
-          const gain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal);
-          goal.completedOnDay = null;
-          cat.power = Math.max(5, Math.round((cat.power - gain) * 10) / 10);
-          cat.streak = Math.max(0, (cat.streak || 0) - 1);
-          cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
-          state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 15));
-          updateGlobalStreakOnChange();
+        if (wasCompleted) {
+          if (newProgress < goal.target) {
+            const gain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal, prevProgress);
+            goal.completedOnDay = null;
+            goal.lastPowerGainApplied = 0;
+            cat.power = Math.max(5, Math.round((cat.power - gain) * 100) / 100);
+            cat.streak = Math.max(0, (cat.streak || 0) - 1);
+            cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
+            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 15));
+            updateGlobalStreakOnChange();
+          } else if (actualSub > 0) {
+            const oldGain = getGoalPowerGain(goal, prevProgress);
+            const newGain = getGoalPowerGain(goal, newProgress);
+            const diff = Math.max(0, Math.round((oldGain - newGain) * 100) / 100);
+            goal.lastPowerGainApplied = newGain;
+            cat.power = Math.max(5, Math.round((cat.power - diff) * 100) / 100);
+            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(diff * 15));
+          }
         }
-        addLog(`"${goal.title}": -${formatNumber(sub)} ${goal.unit} azaltıldı (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'info');
+        addLog(`"${goal.title}": -${formatNumber(sub)} ${goal.unit} azaltıldı (Dönem: ${formatNumber(goal.progress)}/${formatNumber(goal.target)}, Toplam: ${formatNumber(goal.totalLogged)}).`, 'info');
         showToast(`-${formatNumber(sub)} ${goal.unit} düzeltildi.`);
         saveState();
         render();
         return;
       }
 
+      const newProgress = Math.round((prevProgress + numericAmount) * 10) / 10;
       goal.totalLogged = Math.round((prevTotal + numericAmount) * 10) / 10;
-      goal.progress = Math.min(goal.target, Math.round((prevProgress + numericAmount) * 10) / 10);
+      goal.progress = newProgress;
 
-      if (!wasCompleted && goal.progress >= goal.target) {
+      if (!wasCompleted && newProgress >= goal.target) {
         goal.lastProgressBeforeComplete = prevProgress;
         goal.lastAddedOnComplete = numericAmount;
         finalizeGoalCompletion(goal, cat);
+      } else if (wasCompleted) {
+        const oldGain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal, prevProgress);
+        const newGain = getGoalPowerGain(goal, newProgress);
+        const extraGain = Math.max(0, Math.round((newGain - oldGain) * 100) / 100);
+        goal.lastPowerGainApplied = newGain;
+        goal.lastAddedOnComplete = Math.round(((goal.lastAddedOnComplete || 0) + numericAmount) * 10) / 10;
+        if (extraGain > 0) {
+          cat.power = Math.min(100, Math.round((cat.power + extraGain) * 100) / 100);
+          if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
+          state.totalXp = (state.totalXp || 0) + Math.round(extraGain * 15);
+        }
+        addLog(`"${goal.title}": fazladan +${formatNumber(numericAmount)} ${goal.unit} (${formatNumber(goal.progress)}/${formatNumber(goal.target)}) → ${cat.name} +${formatNumber(extraGain)} ek puan.`, 'gain');
+        showToast(extraGain > 0 ? `Ekstra +${formatNumber(numericAmount)} ${goal.unit} (+${formatNumber(extraGain)} puan)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
+        saveState();
+        render();
       } else {
-        addLog(`"${goal.title}": +${formatNumber(numericAmount)} ${goal.unit} eklendi (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'gain');
+        addLog(`"${goal.title}": +${formatNumber(numericAmount)} ${goal.unit} eklendi (${formatNumber(goal.progress)}/${formatNumber(goal.target)}).`, 'gain');
         showToast(`+${formatNumber(numericAmount)} ${goal.unit} kaydedildi.`);
         saveState();
         render();
@@ -592,10 +606,26 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
+    function cleanupEmptyCategory(catId) {
+      if (!catId) return;
+      const hasGoals = state.goals.some((x) => x.categoryId === catId);
+      if (!hasGoals) {
+        const cat = getCategory(catId);
+        if (cat) {
+          state.categories = state.categories.filter((c) => c.id !== catId);
+          addLog(`Bağlı hedef kalmadığı için kategori otomatik silindi: ${cat.name}.`, 'info');
+          showToast(`${cat.name} kategorisi boş kaldığı için silindi.`);
+        }
+      }
+    }
+
     function deleteGoal(goalId) {
       const g = state.goals.find((x) => x.id === goalId);
       state.goals = state.goals.filter((x) => x.id !== goalId);
-      if (g) addLog(`Hedef silindi: "${g.title}".`, 'info');
+      if (g) {
+        addLog(`Hedef silindi: "${g.title}".`, 'info');
+        cleanupEmptyCategory(g.categoryId);
+      }
       saveState();
       render();
     }
@@ -758,8 +788,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
     function renderDashboard() {
       const overall = getOverallPower();
-      const rank = getRank(overall);
       const level = getPlayerLevel();
+      const rank = getRank(level);
       const xp = getXpProgress();
       const archetype = computeArchetype();
       const decayingCount = archetype.decayingCats.length;
@@ -788,7 +818,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           <div class="panel-card rounded-xl p-4">
             <p class="text-xs text-slate-400 mb-1">Seviye</p>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-2xl sm:text-3xl font-semibold text-slate-100">${level}</span>
+              <div class="flex items-baseline gap-1">
+                <span class="text-2xl sm:text-3xl font-semibold text-slate-100">${level}</span>
+                <span class="text-xs text-slate-500">/ 100</span>
+              </div>
               <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-[#111e33] border border-[#243b5e] text-blue-300">${rank.code} · ${rank.label}</span>
             </div>
             <p class="text-xs text-slate-500 mt-2">${xp.current} / ${xp.needed} XP</p>
@@ -824,7 +857,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <p class="text-xs text-slate-400">Hedef eklediğin her kategori grafiğe otomatik olarak köşe ekler.</p>
               </div>
             </div>
-            <div class="relative h-72 sm:h-80 w-full mt-auto">
+            <div class="relative h-64 sm:h-80 w-full mt-auto">
               <canvas id="radar-chart"></canvas>
             </div>
           </div>
@@ -867,7 +900,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               <h3 class="text-sm font-semibold text-slate-100">Toplam İlerleme</h3>
               <span class="text-[11px] text-slate-500">Tüm zamanlar</span>
             </div>
-            <div class="space-y-2.5">
+            <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
               ${state.goals.map((g) => {
                 const cat = getCategory(g.categoryId);
                 return `
@@ -898,8 +931,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <button data-goto-tab="quests" class="text-xs text-blue-400 hover:text-blue-300">Tüm Görevler →</button>
               </div>
             </div>
-            <div class="space-y-2.5">
-              ${state.goals.slice(0, 4).map((g) => renderGoalRow(g, true)).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
+            <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
+              ${state.goals.map((g) => renderGoalRow(g, true)).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
             </div>
           </div>
         </section>
@@ -910,7 +943,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const cat = getCategory(g.categoryId) || { name: 'Genel' };
       const done = g.completedOnDay === state.simDay;
       const pct = Math.min(100, Math.round(((g.progress || 0) / g.target) * 100));
-      const step = Math.max(1, Math.round(g.target / 4));
+      const step = 5;
 
       return `
         <div class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -930,18 +963,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-            ${!compact ? `
-              <div class="flex items-center gap-1">
-                <input type="number" min="1" step="any" data-custom-input="${g.id}" placeholder="Miktar" class="w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
-                <span class="text-[11px] text-slate-400 px-0.5 whitespace-nowrap">${escapeHtml(g.unit)}</span>
-                <button data-custom-sub="${g.id}" class="btn-secondary w-7 h-7 rounded-md text-sm font-medium flex items-center justify-center" title="Miktarı azalt">−</button>
-                <button data-custom-add="${g.id}" class="btn-secondary w-7 h-7 rounded-md text-sm font-medium flex items-center justify-center" title="Miktar ekle">+</button>
-              </div>
-            ` : `
-              <button data-progress-goal="${g.id}" data-step="-${step}" class="btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-medium" title="${step} ${escapeHtml(g.unit)} azalt">−${step}</button>
-              <button data-progress-goal="${g.id}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] font-medium">+${step} ${escapeHtml(g.unit)}</button>
-            `}
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap w-full sm:w-auto justify-between sm:justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <input type="number" step="any" data-custom-input="${g.id}" placeholder="Miktar + Enter" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Sayı yazıp Enter'a bas (düşmek için -5 gibi)" />
+              <button data-progress-goal="${g.id}" data-step="-${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
+              <button data-progress-goal="${g.id}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
+            </div>
             ${!done ? `
               <button data-complete-goal="${g.id}" class="btn-primary px-3 py-1.5 rounded-lg text-[11px] font-medium">Tamamla</button>
             ` : `
@@ -952,14 +979,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Geri Al
               </button>
             `}
-            ${!compact ? `
-              <button data-edit-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-400 hover:text-blue-300 transition" title="Hedefi veya birimi düzenle">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button data-delete-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-500 hover:text-slate-200 transition" title="Hedefi sil">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            ` : ''}
+            <button data-edit-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-400 hover:text-blue-300 transition" title="Hedefi veya birimi düzenle">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button data-delete-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-500 hover:text-slate-200 transition" title="Hedefi sil">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
           </div>
         </div>
       `;
@@ -1079,7 +1104,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function renderArchetypeView() {
       const archetype = computeArchetype();
       const overall = getOverallPower();
-      const rank = getRank(overall);
+      const rank = getRank(getPlayerLevel());
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -1159,7 +1184,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
     function renderSimulateView() {
       const overall = getOverallPower();
-      const rank = getRank(overall);
+      const level = getPlayerLevel();
+      const rank = getRank(level);
       const archetype = computeArchetype();
       const isSimActive = Boolean(simBackup);
 
@@ -1197,7 +1223,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                   </div>
                   <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
                     <p class="text-[11px] text-slate-400 mb-0.5">Seviye</p>
-                    <p class="text-xl font-semibold text-slate-100">${rank.code} · <span class="text-xs font-normal text-slate-400">${rank.label}</span></p>
+                    <p class="text-xl font-semibold text-slate-100">${level}<span class="text-xs font-normal text-slate-500">/100</span> · <span class="text-sm font-medium text-blue-300">${rank.code}</span></p>
                   </div>
                   <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
                     <p class="text-[11px] text-slate-400 mb-0.5">Denge</p>
@@ -1379,9 +1405,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function render() {
-      const overall = getOverallPower();
-      const rank = getRank(overall);
-      document.getElementById('header-rank-pill').textContent = `${rank.code} · ${rank.label}`;
+      const level = getPlayerLevel();
+      const rank = getRank(level);
+      document.getElementById('header-rank-pill').textContent = `Lv.${level} · ${rank.code}`;
       const now = new Date();
       const dd = String(now.getDate()).padStart(2, '0');
       const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -1467,28 +1493,18 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       document.querySelectorAll('[data-progress-goal]').forEach((btn) => {
         btn.addEventListener('click', () => logGoalProgress(btn.dataset.progressGoal, Number(btn.dataset.step)));
       });
-      document.querySelectorAll('[data-custom-add]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.customAdd;
-          const input = document.querySelector(`[data-custom-input="${id}"]`);
-          const val = input ? Number(input.value) : 0;
-          if (!val || val <= 0) {
-            showToast('Lütfen geçerli bir miktar gir.');
-            return;
+      document.querySelectorAll('[data-custom-input]').forEach((inp) => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const id = inp.dataset.customInput;
+            const val = Number(inp.value);
+            if (!val || val === 0) {
+              showToast('Lütfen geçerli bir miktar gir.');
+              return;
+            }
+            logGoalProgress(id, val);
           }
-          logGoalProgress(id, val);
-        });
-      });
-      document.querySelectorAll('[data-custom-sub]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.customSub;
-          const input = document.querySelector(`[data-custom-input="${id}"]`);
-          const val = input ? Number(input.value) : 0;
-          if (!val || val <= 0) {
-            showToast('Lütfen azaltılacak miktarı gir.');
-            return;
-          }
-          logGoalProgress(id, -val);
         });
       });
       document.querySelectorAll('[data-edit-goal]').forEach((btn) => {
@@ -1677,6 +1693,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (editingGoalId) {
         const g = state.goals.find((x) => x.id === editingGoalId);
         if (g) {
+          const oldCatId = g.categoryId;
           g.title = title;
           g.subtitle = subtitle;
           g.categoryId = categoryId;
@@ -1685,6 +1702,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           g.unit = unit;
           g.totalLogged = initialTotal;
           g.powerGain = powerGain;
+          if (oldCatId && oldCatId !== categoryId) {
+            cleanupEmptyCategory(oldCatId);
+          }
           addLog(`Hedef güncellendi: "${title}" (${target} ${unit}).`, 'info');
           showToast(`Hedef güncellendi: ${title}`);
         }

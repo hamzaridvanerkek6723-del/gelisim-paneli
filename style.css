@@ -47,6 +47,16 @@
     h1, h2, h3 {
       color: var(--text-strong) !important;
     }
+    html, body {
+      overflow-x: hidden;
+    }
+    nav::-webkit-scrollbar {
+      display: none;
+    }
+    nav {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
     .panel-card {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-main);
