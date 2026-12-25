@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kişisel Gelişim Paneli</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            base: '#060a10',
+            surface: '#0c131f',
+            surfaceAlt: '#111b2c',
+            line: '#1c2b42',
+            accent: '#3b82f6',
+            accentSoft: '#60a5fa',
+            mutedBlue: '#334e70',
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="font-sans antialiased selection:bg-blue-900 selection:text-blue-100">
+  <div id="app" class="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <!-- Header -->
+    <header class="panel-card rounded-xl px-4 sm:px-6 py-4 mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-[#111e33] border border-[#223759] flex items-center justify-center shrink-0">
+          <i data-lucide="activity" class="w-5 h-5 text-blue-400"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold text-slate-100 tracking-tight truncate">Kişisel Gelişim Paneli</h1>
+            <span id="header-rank-pill" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#111e33] border border-[#243b5e] text-blue-300">C</span>
+          </div>
+          <p class="text-xs text-slate-400">Hedef takibi, kategori dengesi ve toplam ilerleme</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Day Simulator -->
+        <div class="flex items-center gap-1.5 bg-[#080d16] border border-[#1c2b42] rounded-lg px-2.5 py-1.5">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+          <span id="sim-day-label" class="text-xs font-medium text-slate-300 whitespace-nowrap">Gün 1</span>
+          <div class="h-3.5 w-px bg-[#1f304a] mx-1"></div>
+          <button id="btn-skip-1" class="px-2 py-0.5 text-[11px] font-medium rounded bg-[#111b2c] hover:bg-[#1a2942] border border-[#223450] text-slate-300 transition" title="1 gün ilerlet">+1g</button>
+          <button id="btn-skip-5" class="px-2 py-0.5 text-[11px] font-medium rounded bg-[#111b2c] hover:bg-[#1a2942] border border-[#223450] text-slate-300 transition" title="5 gün ilerlet">+5g</button>
+          <button id="btn-skip-10" class="px-2 py-0.5 text-[11px] font-medium rounded bg-[#111b2c] hover:bg-[#1a2942] border border-[#223450] text-slate-300 transition" title="10 gün ilerlet ve gerilemeyi gör">+10g</button>
+        </div>
+
+        <button id="btn-theme-toggle" class="btn-secondary px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5" title="Açık / Koyu tema değiştir">
+          <span id="theme-icon-wrap" class="inline-flex items-center"><i data-lucide="sun" class="w-4 h-4"></i></span>
+          <span id="theme-label">Açık Tema</span>
+        </button>
+
+        <button id="btn-open-goal-modal" class="btn-primary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Yeni Hedef</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-5">
+      <button data-tab="dashboard" class="tab-btn active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="radar" class="w-4 h-4"></i>
+        Genel Bakış
+      </button>
+      <button data-tab="quests" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        Görevler & Kategoriler
+      </button>
+      <button data-tab="archetype" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="user-check" class="w-4 h-4"></i>
+        Kişilik Analizi
+      </button>
+      <button data-tab="log" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="history" class="w-4 h-4"></i>
+        Günlük & Yedek
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="view-container"></main>
+  </div>
+
+  <!-- Goal Modal -->
+  <div id="goal-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="panel-card rounded-xl w-full max-w-lg p-5 sm:p-6 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="goal-modal-title" class="text-base font-semibold text-slate-100">Yeni Hedef Ekle</h2>
+        <button type="button" id="btn-close-goal-modal" class="p-1.5 rounded-lg hover:bg-[#162236] text-slate-400 hover:text-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="goal-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Hedef Adı</label>
+          <input id="goal-title" type="text" required placeholder="Örn: Kitap Okuma, İngilizce Kelime, Koşu..." class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+          <p id="goal-auto-hint" class="text-[11px] text-blue-300 mt-1.5 hidden"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Kategori (Radar Köşesi)</label>
+            <select id="goal-category" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Sıklık</label>
+            <select id="goal-frequency" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500">
+              <option value="daily">Günlük</option>
+              <option value="weekly">Haftalık</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Periyot Hedefi</label>
+            <input id="goal-target" type="number" min="1" step="1" required value="30" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Skala / Birim</label>
+            <select id="goal-unit" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500">
+              <option value="sayfa">sayfa</option>
+              <option value="dakika">dakika</option>
+              <option value="satır">satır</option>
+              <option value="saat">saat</option>
+              <option value="tekrar">tekrar</option>
+              <option value="km">km</option>
+              <option value="adet">adet</option>
+              <option value="__custom__">Özel birim...</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Başlangıç Toplamı</label>
+            <input id="goal-initial-total" type="number" min="0" step="1" value="0" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" title="Daha önce biriktirdiğin miktar varsa yaz" />
+          </div>
+        </div>
+
+        <div id="goal-custom-unit-wrap" class="hidden">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Özel Birim Adı</label>
+          <input id="goal-custom-unit" type="text" placeholder="Örn: bölüm, kelime, paragraf" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Tamamlandığında Kategori Puan Artışı (+)</label>
+          <input id="goal-power-gain" type="number" min="1" max="25" step="0.5" required value="5" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="btn-cancel-goal" class="btn-secondary px-4 py-2 rounded-lg text-xs font-medium">Vazgeç</button>
+          <button type="submit" class="btn-primary px-5 py-2 rounded-lg text-xs font-medium">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div id="cat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="panel-card rounded-xl w-full max-w-md p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-semibold text-slate-100">Yeni Kategori Ekle</h2>
+        <button type="button" id="btn-close-cat-modal" class="p-1.5 rounded-lg hover:bg-[#162236] text-slate-400 hover:text-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="cat-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Kategori Adı (Radar Köşesi)</label>
+          <input id="cat-name" type="text" required placeholder="Örn: Yabancı Dil, Finans" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Başlangıç Puanı</label>
+            <input id="cat-power" type="number" min="5" max="100" value="35" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Günlük Gerileme</label>
+            <select id="cat-decay" class="w-full rounded-lg bg-[#080d16] border border-[#1f304a] px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500">
+              <option value="2">Yavaş (2 puan/gün)</option>
+              <option value="3.5" selected>Normal (3.5 puan/gün)</option>
+              <option value="5">Sert (5 puan/gün)</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="btn-cancel-cat" class="btn-secondary px-4 py-2 rounded-lg text-xs font-medium">Vazgeç</button>
+          <button type="submit" class="btn-primary px-5 py-2 rounded-lg text-xs font-medium">Köşe Ekle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Hidden file input for JSON import -->
+  <input id="import-file-input" type="file" accept="application/json" class="hidden" />
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+:root {
+      color-scheme: dark;
+      --bg-base: #060a10;
+      --bg-surface: #0c131f;
+      --bg-alt: #080d16;
+      --bg-hover: #132035;
+      --border-main: #1c2b42;
+      --border-soft: #18253a;
+      --border-strong: #264066;
+      --text-primary: #e2e8f0;
+      --text-strong: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: #93c5fd;
+      --accent-bg: #111e33;
+      --bar-track: #152236;
+      --scroll-thumb: #1f3352;
+    }
+    html.light {
+      color-scheme: light;
+      --bg-base: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-alt: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border-main: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --border-strong: #94a3b8;
+      --text-primary: #1e293b;
+      --text-strong: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #1d4ed8;
+      --accent-bg: #eff6ff;
+      --bar-track: #e2e8f0;
+      --scroll-thumb: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .panel-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-main);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .sub-box {
+      background-color: var(--bg-alt);
+      border: 1px solid var(--border-soft);
+    }
+    .btn-primary {
+      background-color: var(--accent);
+      border: 1px solid var(--accent-hover);
+      color: #f8fafc;
+      transition: background-color 0.15s ease;
+    }
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+    .btn-secondary {
+      background-color: var(--bg-alt);
+      border: 1px solid var(--border-main);
+      color: var(--text-primary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background-color: var(--bg-hover);
+    }
+    .tab-btn {
+      background-color: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-strong);
+      background-color: var(--bg-hover);
+    }
+    .tab-btn.active {
+      background-color: var(--accent-bg);
+      border-color: var(--border-strong);
+      color: var(--accent-soft);
+    }
+    /* Light mode adaptation for Tailwind utility classes used in dynamic templates */
+    html.light .text-slate-100,
+    html.light .text-slate-200 { color: #0f172a !important; }
+    html.light .text-slate-300 { color: #334155 !important; }
+    html.light .text-slate-400 { color: #475569 !important; }
+    html.light .text-slate-500 { color: #64748b !important; }
+    html.light .text-blue-200,
+    html.light .text-blue-300 { color: #1d4ed8 !important; }
+    html.light .text-blue-400 { color: #2563eb !important; }
+    html.light .bg-\[\#080d16\],
+    html.light .bg-\[\#0a101b\],
+    html.light .bg-\[\#0c131f\],
+    html.light .bg-\[\#0d1626\],
+    html.light .bg-\[\#0e192a\],
+    html.light .bg-\[\#0f1a2b\],
+    html.light .bg-\[\#101827\] { background-color: #f8fafc !important; }
+    html.light .bg-\[\#111b2c\],
+    html.light .bg-\[\#111e33\],
+    html.light .bg-\[\#132542\] { background-color: #eff6ff !important; }
+    html.light .bg-\[\#152236\] { background-color: #e2e8f0 !important; }
+    html.light .border-\[\#18253a\],
+    html.light .border-\[\#19263b\],
+    html.light .border-\[\#1a2940\],
+    html.light .border-\[\#1c2b42\],
+    html.light .border-\[\#1f304a\],
+    html.light .border-\[\#213554\],
+    html.light .border-\[\#223450\],
+    html.light .border-\[\#223759\],
+    html.light .border-\[\#243b5e\],
+    html.light .border-\[\#254470\],
+    html.light .border-\[\#263854\],
+    html.light .border-\[\#2a4369\],
+    html.light .border-\[\#2a4a7c\],
+    html.light .border-\[\#2e405c\] { border-color: #cbd5e1 !important; }
+    html.light input,
+    html.light select {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light .archetype-desc {
+      color: #1e293b !important;
+      background-color: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-base);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border-radius: 999px;
+    }
