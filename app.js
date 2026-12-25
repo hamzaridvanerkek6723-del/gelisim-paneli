@@ -33,11 +33,18 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     let questCategoryFilter = 'all';
     let editingGoalId = null;
     let radarChartInstance = null;
+    let archetypeRadarInstance = null;
+    let simRadarInstance = null;
+    let simBackup = null;
+    let simGoalInputs = {};
+    let simSelectedGoals = {};
 
     function defaultState() {
       return {
         simDay: 1,
-        totalXp: 1120,
+        totalXp: 540,
+        globalStreak: 0,
+        lastAllCompletedDay: null,
         categories: [
           { id: 'cat-zihin', name: 'Zihin', power: 64, peakPower: 68, lastCompletedDay: 1, decayRate: 3.5, streak: 4, completedCount: 9 },
           { id: 'cat-yazilim', name: 'Yazılım', power: 74, peakPower: 76, lastCompletedDay: 1, decayRate: 3.0, streak: 6, completedCount: 14 },
@@ -53,11 +60,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           { id: 'cat-yasam', name: 'Ev & Yaşam', power: 56, peakPower: 60, lastCompletedDay: 1, decayRate: 2.5, streak: 4, completedCount: 7 },
         ],
         goals: [
-          { id: 'g-1', title: 'Kitap Okuma', categoryId: 'cat-zihin', frequency: 'daily', unit: 'sayfa', target: 30, progress: 15, totalLogged: 185, powerGain: 5, completedOnDay: null },
-          { id: 'g-2', title: 'Kodlama & Proje', categoryId: 'cat-yazilim', frequency: 'daily', unit: 'satır', target: 150, progress: 90, totalLogged: 1240, powerGain: 6, completedOnDay: null },
-          { id: 'g-3', title: 'Koşu / Antrenman', categoryId: 'cat-fiziksel', frequency: 'weekly', unit: 'dakika', target: 120, progress: 45, totalLogged: 360, powerGain: 8, completedOnDay: null },
-          { id: 'g-4', title: 'Derin Odaklanma', categoryId: 'cat-disiplin', frequency: 'daily', unit: 'dakika', target: 60, progress: 30, totalLogged: 420, powerGain: 5, completedOnDay: null },
-          { id: 'g-5', title: 'Not & Fikir Yazısı', categoryId: 'cat-yaratici', frequency: 'weekly', unit: 'dakika', target: 90, progress: 30, totalLogged: 210, powerGain: 7, completedOnDay: null },
+          { id: 'g-1', title: 'Kitap Okuma', subtitle: 'Güncel okuma listesi', categoryId: 'cat-zihin', frequency: 'daily', unit: 'sayfa', target: 30, progress: 15, totalLogged: 185, powerGain: 4, completedOnDay: null },
+          { id: 'g-2', title: 'Kodlama & Proje', subtitle: 'Web geliştirme pratiği', categoryId: 'cat-yazilim', frequency: 'daily', unit: 'satır', target: 150, progress: 90, totalLogged: 1240, powerGain: 4, completedOnDay: null },
+          { id: 'g-3', title: 'Koşu / Antrenman', subtitle: 'Açık hava veya salon', categoryId: 'cat-fiziksel', frequency: 'weekly', unit: 'dakika', target: 120, progress: 45, totalLogged: 360, powerGain: 8, completedOnDay: null },
+          { id: 'g-4', title: 'Derin Odaklanma', subtitle: 'Bildirimsiz çalışma bloğu', categoryId: 'cat-disiplin', frequency: 'daily', unit: 'dakika', target: 60, progress: 30, totalLogged: 420, powerGain: 4, completedOnDay: null },
+          { id: 'g-5', title: 'Not & Fikir Yazısı', subtitle: 'Haftalık özet ve fikirler', categoryId: 'cat-yaratici', frequency: 'weekly', unit: 'dakika', target: 90, progress: 30, totalLogged: 210, powerGain: 8, completedOnDay: null },
         ],
         logs: [
           { id: 'l-1', day: 1, type: 'info', text: 'Panel hazır. 5 kategori ve 5 aktif hedef yüklendi.' },
@@ -82,8 +89,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         const exists = raw.categories.some((c) => c.name.toLocaleLowerCase('tr-TR') === extra.name.toLocaleLowerCase('tr-TR'));
         if (!exists) raw.categories.push(extra);
       });
+      if (typeof raw.globalStreak !== 'number') raw.globalStreak = 0;
+      if (typeof raw.lastAllCompletedDay === 'undefined') raw.lastAllCompletedDay = null;
       raw.goals = raw.goals.map((g) => ({
         ...g,
+        subtitle: typeof g.subtitle === 'string' ? g.subtitle : '',
         totalLogged: typeof g.totalLogged === 'number' ? g.totalLogged : (g.progress || 0),
       }));
       return raw;
@@ -152,6 +162,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return state.categories.find((c) => c.id === id);
     }
 
+    // Radar grafiğinde ve Overall hesabında yalnızca en az 1 hedefi olan kategoriler köşe olur
+    function getActiveCategories() {
+      return state.categories.filter((c) => state.goals.some((g) => g.categoryId === c.id));
+    }
+
     const CATEGORY_KEYWORDS = {
       'zihin': ['kitap', 'oku', 'okuma', 'ders', 'öğren', 'kurs', 'makale', 'sınav', 'araştır', 'not', 'eğitim', 'pdf', 'video izle', 'tarih', 'felsefe', 'bilim'],
       'yazılım': ['kod', 'yazılım', 'program', 'proje', 'algoritma', 'python', 'javascript', 'js', 'html', 'css', 'react', 'web', 'uygulama', 'api', 'sql', 'git', 'debug', 'veri', 'ai'],
@@ -198,28 +213,44 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function getOverallPower() {
-      if (!state.categories.length) return 0;
-      const sum = state.categories.reduce((acc, c) => acc + c.power, 0);
-      return Math.round((sum / state.categories.length) * 10) / 10;
+      const active = getActiveCategories();
+      if (!active.length) return 0;
+      const sum = active.reduce((acc, c) => acc + c.power, 0);
+      return Math.round((sum / active.length) * 10) / 10;
     }
 
     function getPlayerLevel() {
-      return Math.max(1, Math.floor((state.totalXp || 0) / 250) + 1);
+      return Math.max(1, Math.floor((state.totalXp || 0) / 600) + 1);
     }
 
     function getXpProgress() {
       const xp = state.totalXp || 0;
-      const current = xp % 250;
-      return { current, needed: 250, pct: Math.round((current / 250) * 100) };
+      const current = xp % 600;
+      return { current, needed: 600, pct: Math.round((current / 600) * 100) };
     }
 
     function getRank(overall) {
-      if (overall >= 90) return { code: 'S', label: 'Çok İleri' };
-      if (overall >= 78) return { code: 'A', label: 'İleri' };
-      if (overall >= 64) return { code: 'B', label: 'Güçlü' };
-      if (overall >= 45) return { code: 'C', label: 'Gelişmekte' };
-      if (overall >= 25) return { code: 'D', label: 'Başlangıç' };
-      return { code: 'E', label: 'Temel' };
+      if (overall >= 97) return { code: 'S+', label: 'Zirve' };
+      if (overall >= 92) return { code: 'S', label: 'Çok İleri' };
+      if (overall >= 87) return { code: 'S-', label: 'Üst Düzey' };
+      if (overall >= 82) return { code: 'A+', label: 'İleri+' };
+      if (overall >= 77) return { code: 'A', label: 'İleri' };
+      if (overall >= 72) return { code: 'A-', label: 'İleri-' };
+      if (overall >= 67) return { code: 'B+', label: 'Güçlü+' };
+      if (overall >= 62) return { code: 'B', label: 'Güçlü' };
+      if (overall >= 57) return { code: 'B-', label: 'Güçlü-' };
+      if (overall >= 52) return { code: 'C+', label: 'Gelişmekte+' };
+      if (overall >= 47) return { code: 'C', label: 'Gelişmekte' };
+      if (overall >= 42) return { code: 'C-', label: 'Gelişmekte-' };
+      if (overall >= 37) return { code: 'D+', label: 'Başlangıç+' };
+      if (overall >= 32) return { code: 'D', label: 'Başlangıç' };
+      if (overall >= 27) return { code: 'D-', label: 'Başlangıç-' };
+      if (overall >= 21) return { code: 'E+', label: 'Temel+' };
+      if (overall >= 15) return { code: 'E', label: 'Temel' };
+      if (overall >= 10) return { code: 'E-', label: 'Temel-' };
+      if (overall >= 6) return { code: 'F+', label: 'Alt+' };
+      if (overall >= 3) return { code: 'F', label: 'Alt' };
+      return { code: 'F-', label: 'Başlangıç Altı' };
     }
 
     function getDaysIdle(cat) {
@@ -227,7 +258,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function computeArchetype() {
-      const cats = [...state.categories];
+      const cats = [...getActiveCategories()];
       if (!cats.length) {
         return {
           name: 'Henüz Belirlenmedi',
@@ -311,39 +342,69 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function advanceDays(days) {
-      state.simDay += days;
+      ensureSimBackup();
 
-      state.goals.forEach((g) => {
-        if (g.frequency === 'daily' || days >= 7) {
-          g.completedOnDay = null;
-          g.progress = 0;
+      // Snapshot user's currently entered inputs on screen before advancing
+      document.querySelectorAll('[data-sim-goal-input]').forEach((inp) => {
+        const id = inp.dataset.simGoalInput;
+        const val = Number(inp.value);
+        if (val > 0) {
+          simGoalInputs[id] = val;
+        } else {
+          delete simGoalInputs[id];
         }
       });
 
-      let decayedCount = 0;
-      let totalLost = 0;
-      state.categories.forEach((cat) => {
-        const idle = getDaysIdle(cat);
-        if (idle >= 2) {
-          const loss = Math.round(days * cat.decayRate * 10) / 10;
-          const oldPower = cat.power;
-          cat.power = Math.max(5, Math.round((cat.power - loss) * 10) / 10);
-          const actualLoss = Math.round((oldPower - cat.power) * 10) / 10;
-          if (actualLoss > 0) {
+      const activeSimGoals = state.goals.filter((g) => simSelectedGoals[g.id] || (simGoalInputs[g.id] && simGoalInputs[g.id] > 0));
+      let totalGainedCats = new Set();
+
+      // Simulate day by day so checked goals grow & unchecked categories decay realistically
+      for (let d = 1; d <= days; d += 1) {
+        state.simDay += 1;
+
+        activeSimGoals.forEach((g) => {
+          const cat = getCategory(g.categoryId);
+          if (!cat) return;
+          const perDayAmount = (simGoalInputs[g.id] && simGoalInputs[g.id] > 0) ? Number(simGoalInputs[g.id]) : g.target;
+          const runsToday = g.frequency === 'daily' || (d % 7 === 0 || (days < 7 && d === days));
+          if (!runsToday) return;
+
+          g.totalLogged = Math.round(((g.totalLogged || 0) + perDayAmount) * 10) / 10;
+          g.progress = Math.min(g.target, Math.round(perDayAmount * 10) / 10);
+          const gain = getGoalPowerGain(g, perDayAmount);
+          cat.power = Math.min(100, Math.round((cat.power + gain) * 100) / 100);
+          if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
+          cat.lastCompletedDay = state.simDay;
+          cat.streak = (cat.streak || 0) + 1;
+          totalGainedCats.add(cat.name);
+        });
+
+        // Tüm hedefler seçiliyse global seri +1, 1 hedef bile eksikse seri sıfırlanır
+        const allSelected = state.goals.length > 0 && state.goals.every((g) => simSelectedGoals[g.id] || (simGoalInputs[g.id] && simGoalInputs[g.id] > 0));
+        if (allSelected) {
+          state.globalStreak = (state.globalStreak || 0) + 1;
+          state.lastAllCompletedDay = state.simDay;
+        } else {
+          state.globalStreak = 0;
+        }
+
+        // Decay categories that were NOT active
+        state.categories.forEach((cat) => {
+          const idle = getDaysIdle(cat);
+          if (idle >= 2) {
+            cat.power = Math.max(5, Math.round((cat.power - 1.2) * 100) / 100);
             cat.streak = 0;
-            decayedCount += 1;
-            totalLost += actualLoss;
-            addLog(`${cat.name} (${idle} gün pasif): -${actualLoss} puan geriledi.`, 'decay');
           }
-        }
-      });
-
-      if (decayedCount > 0) {
-        showToast(`+${days} gün ilerletildi. ${decayedCount} kategoride toplam -${Math.round(totalLost * 10) / 10} puan gerileme.`);
-      } else {
-        showToast(`+${days} gün ilerletildi. Günlük hedefler yenilendi.`);
+        });
       }
-      saveState();
+
+      if (activeSimGoals.length > 0) {
+        addLog(`+${days} gün simüle edildi: ${activeSimGoals.length} seçili hedef uygulandı, diğerleri pasif kaldı.`, 'info');
+        showToast(`+${days} gün simüle edildi (${activeSimGoals.length} hedef uygulandı).`);
+      } else {
+        addLog(`+${days} gün simüle edildi: hiçbir hedef seçilmediği için tüm kategoriler geriledi.`, 'decay');
+        showToast(`+${days} gün simüle edildi (hiç hedef seçilmedi).`);
+      }
       render();
     }
 
@@ -351,16 +412,42 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const goal = state.goals.find((g) => g.id === goalId);
       if (!goal) return;
       const numericAmount = Number(amount);
-      if (!numericAmount || numericAmount <= 0) return;
+      if (!numericAmount || numericAmount === 0) return;
 
       const cat = getCategory(goal.categoryId);
       if (!cat) return;
 
       const wasCompleted = goal.completedOnDay === state.simDay;
-      goal.totalLogged = Math.round(((goal.totalLogged || 0) + numericAmount) * 10) / 10;
-      goal.progress = Math.min(goal.target, Math.round(((goal.progress || 0) + numericAmount) * 10) / 10);
+      const prevProgress = goal.progress || 0;
+      const prevTotal = goal.totalLogged || 0;
+
+      if (numericAmount < 0) {
+        const sub = Math.abs(numericAmount);
+        goal.totalLogged = Math.max(0, Math.round((prevTotal - sub) * 10) / 10);
+        goal.progress = Math.max(0, Math.round((prevProgress - sub) * 10) / 10);
+
+        if (wasCompleted && goal.progress < goal.target) {
+          const gain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal);
+          goal.completedOnDay = null;
+          cat.power = Math.max(5, Math.round((cat.power - gain) * 10) / 10);
+          cat.streak = Math.max(0, (cat.streak || 0) - 1);
+          cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
+          state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 15));
+          updateGlobalStreakOnChange();
+        }
+        addLog(`"${goal.title}": -${formatNumber(sub)} ${goal.unit} azaltıldı (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'info');
+        showToast(`-${formatNumber(sub)} ${goal.unit} düzeltildi.`);
+        saveState();
+        render();
+        return;
+      }
+
+      goal.totalLogged = Math.round((prevTotal + numericAmount) * 10) / 10;
+      goal.progress = Math.min(goal.target, Math.round((prevProgress + numericAmount) * 10) / 10);
 
       if (!wasCompleted && goal.progress >= goal.target) {
+        goal.lastProgressBeforeComplete = prevProgress;
+        goal.lastAddedOnComplete = numericAmount;
         finalizeGoalCompletion(goal, cat);
       } else {
         addLog(`"${goal.title}": +${formatNumber(numericAmount)} ${goal.unit} eklendi (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'gain');
@@ -370,23 +457,60 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
-    function completeGoal(goalId) {
-      const goal = state.goals.find((g) => g.id === goalId);
-      if (!goal || goal.completedOnDay === state.simDay) return;
-      const cat = getCategory(goal.categoryId);
-      if (!cat) return;
+    function getGoalPowerGain(goal, amountDone = null) {
+      // Yavaşlatılmış gerçekçi hız: günlük +1.2 puan, haftalık +3.5 puan
+      const base = goal && goal.frequency === 'weekly' ? 3.5 : 1.2;
+      if (amountDone === null || !goal) return base;
+      const ratio = Number(amountDone) / Math.max(1, Number(goal.target) || 1);
+      // Kademeli etki: 1x = 1.0, 2x = 1.5, 3x = 2.0, 4x = 2.5 (1 + (oran - 1) * 0.5)
+      const rawMult = ratio <= 1 ? Math.max(0.2, ratio) : 1 + (ratio - 1) * 0.5;
+      const mult = Math.min(3.5, rawMult);
+      return Math.round(base * mult * 100) / 100;
+    }
 
-      const remaining = Math.max(0, Math.round((goal.target - (goal.progress || 0)) * 10) / 10);
+    function updateGlobalStreakOnChange() {
+      if (!state.goals.length) return;
+      const allDone = state.goals.every((g) => g.completedOnDay === state.simDay);
+      if (allDone) {
+        if (state.lastAllCompletedDay !== state.simDay) {
+          if (state.lastAllCompletedDay === state.simDay - 1) {
+            state.globalStreak = (state.globalStreak || 0) + 1;
+          } else {
+            state.globalStreak = 1;
+          }
+          state.lastAllCompletedDay = state.simDay;
+        }
+      } else {
+        // Bugünkü tüm görevler tamam değilse bugünkü seri artışını geri al
+        if (state.lastAllCompletedDay === state.simDay) {
+          state.globalStreak = Math.max(0, (state.globalStreak || 1) - 1);
+          state.lastAllCompletedDay = state.globalStreak > 0 ? state.simDay - 1 : null;
+        }
+      }
+    }
+
+    function completeGoal(goalId, silent = false) {
+      const goal = state.goals.find((g) => g.id === goalId);
+      if (!goal || goal.completedOnDay === state.simDay) return false;
+      const cat = getCategory(goal.categoryId);
+      if (!cat) return false;
+
+      const prevProgress = goal.progress || 0;
+      const remaining = Math.max(0, Math.round((goal.target - prevProgress) * 10) / 10);
+      goal.lastProgressBeforeComplete = prevProgress;
+      goal.lastAddedOnComplete = remaining;
       goal.totalLogged = Math.round(((goal.totalLogged || 0) + remaining) * 10) / 10;
       goal.progress = goal.target;
 
-      finalizeGoalCompletion(goal, cat);
+      finalizeGoalCompletion(goal, cat, silent);
+      return true;
     }
 
-    function finalizeGoalCompletion(goal, cat) {
+    function finalizeGoalCompletion(goal, cat, silent = false) {
       goal.completedOnDay = state.simDay;
-      const gain = Number(goal.powerGain) || 5;
-      cat.power = Math.min(100, Math.round((cat.power + gain) * 10) / 10);
+      const gain = getGoalPowerGain(goal, goal.progress || goal.target);
+      goal.lastPowerGainApplied = gain;
+      cat.power = Math.min(100, Math.round((cat.power + gain) * 100) / 100);
       if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
       cat.lastCompletedDay = state.simDay;
       cat.streak = (cat.streak || 0) + 1;
@@ -395,10 +519,77 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const xpEarned = Math.round(gain * 15);
       state.totalXp = (state.totalXp || 0) + xpEarned;
 
-      addLog(`"${goal.title}" tamamlandı → ${cat.name} +${gain} puan (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'gain');
-      showToast(`${cat.name} +${gain} puan arttı.`);
-      saveState();
-      render();
+      updateGlobalStreakOnChange();
+
+      addLog(`"${goal.title}" tamamlandı → ${cat.name} +${formatNumber(gain)} puan (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'gain');
+      if (!silent) {
+        showToast(`${cat.name} +${formatNumber(gain)} puan arttı.`);
+        saveState();
+        render();
+      }
+    }
+
+    function undoCompleteGoal(goalId, silent = false) {
+      const goal = state.goals.find((g) => g.id === goalId);
+      if (!goal || goal.completedOnDay !== state.simDay) return false;
+      const cat = getCategory(goal.categoryId);
+
+      const added = typeof goal.lastAddedOnComplete === 'number' ? goal.lastAddedOnComplete : 0;
+      const prevProg = typeof goal.lastProgressBeforeComplete === 'number' ? goal.lastProgressBeforeComplete : 0;
+      const gain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal);
+
+      goal.totalLogged = Math.max(0, Math.round(((goal.totalLogged || 0) - added) * 10) / 10);
+      goal.progress = prevProg;
+      goal.completedOnDay = null;
+
+      if (cat) {
+        cat.power = Math.max(5, Math.round((cat.power - gain) * 100) / 100);
+        cat.streak = Math.max(0, (cat.streak || 0) - 1);
+        cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
+      }
+
+      const xpRevert = Math.round(gain * 15);
+      state.totalXp = Math.max(0, (state.totalXp || 0) - xpRevert);
+
+      updateGlobalStreakOnChange();
+
+      addLog(`"${goal.title}" geri alındı → ${cat ? cat.name : 'Kategori'} -${gain} puan.`, 'info');
+      if (!silent) {
+        showToast(`"${goal.title}" geri alındı.`);
+        saveState();
+        render();
+      }
+      return true;
+    }
+
+    function completeAllGoals() {
+      let count = 0;
+      state.goals.forEach((g) => {
+        if (g.completedOnDay !== state.simDay) {
+          if (completeGoal(g.id, true)) count += 1;
+        }
+      });
+      if (count > 0) {
+        showToast(`${count} görev tamamlandı.`);
+        saveState();
+        render();
+      } else {
+        showToast('Tüm görevler zaten tamamlandı.');
+      }
+    }
+
+    function undoAllGoals() {
+      let count = 0;
+      state.goals.forEach((g) => {
+        if (g.completedOnDay === state.simDay) {
+          if (undoCompleteGoal(g.id, true)) count += 1;
+        }
+      });
+      if (count > 0) {
+        showToast(`${count} görev geri alındı.`);
+        saveState();
+        render();
+      }
     }
 
     function deleteGoal(goalId) {
@@ -418,33 +609,31 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       render();
     }
 
-    function renderRadarChart() {
-      const canvas = document.getElementById('radar-chart');
-      if (!canvas) return;
-      if (radarChartInstance) {
-        radarChartInstance.destroy();
-        radarChartInstance = null;
-      }
+    function renderRadarInto(canvasId, prevInstance) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return null;
+      if (prevInstance) prevInstance.destroy();
 
       const isLight = document.documentElement.classList.contains('light');
       const gridColor = isLight ? '#cbd5e1' : '#1a2940';
       const labelColor = isLight ? '#334155' : '#cbd5e1';
       const tickColor = isLight ? '#64748b' : '#64748b';
       const legendColor = isLight ? '#475569' : '#94a3b8';
-      const isEmpty = state.categories.length === 0;
+      const activeCats = getActiveCategories();
+      const isEmpty = activeCats.length === 0;
 
       const labels = isEmpty
         ? ['—', '—', '—', '—', '—', '—']
-        : state.categories.map((c) => c.name);
+        : activeCats.map((c) => c.name);
       const currentData = isEmpty
         ? [0, 0, 0, 0, 0, 0]
-        : state.categories.map((c) => c.power);
+        : activeCats.map((c) => c.power);
       const peakData = isEmpty
         ? [0, 0, 0, 0, 0, 0]
-        : state.categories.map((c) => Math.max(c.peakPower || c.power, c.power));
+        : activeCats.map((c) => Math.max(c.peakPower || c.power, c.power));
       const pointColors = isEmpty
         ? []
-        : state.categories.map((c) => (getDaysIdle(c) >= 3 ? '#64748b' : (isLight ? '#2563eb' : '#60a5fa')));
+        : activeCats.map((c) => (getDaysIdle(c) >= 3 ? '#64748b' : (isLight ? '#2563eb' : '#60a5fa')));
 
       const datasets = isEmpty
         ? [
@@ -482,7 +671,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             },
           ];
 
-      radarChartInstance = new Chart(canvas.getContext('2d'), {
+      return new Chart(canvas.getContext('2d'), {
         type: 'radar',
         data: { labels, datasets },
         options: {
@@ -521,7 +710,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               bodyColor: isLight ? '#1e293b' : '#e2e8f0',
               callbacks: {
                 afterBody: (items) => {
-                  const cat = state.categories[items[0].dataIndex];
+                  const cat = activeCats[items[0].dataIndex];
                   if (!cat) return '';
                   const idle = getDaysIdle(cat);
                   return idle >= 3 ? `${idle} gündür pasif (gerileme aktif)` : `Son aktivite: ${idle === 0 ? 'Bugün' : idle + ' gün önce'}`;
@@ -531,6 +720,40 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           },
         },
       });
+    }
+
+    function renderRadarChart() {
+      radarChartInstance = renderRadarInto('radar-chart', radarChartInstance);
+    }
+
+    function renderArchetypeRadarChart() {
+      archetypeRadarInstance = renderRadarInto('archetype-radar-chart', archetypeRadarInstance);
+    }
+
+    function renderSimRadarChart() {
+      simRadarInstance = renderRadarInto('sim-radar-chart', simRadarInstance);
+    }
+
+    function ensureSimBackup() {
+      if (!simBackup) {
+        simBackup = JSON.parse(JSON.stringify(state));
+      }
+    }
+
+    function resetSimulation() {
+      if (!simBackup && Object.keys(simSelectedGoals).length === 0 && Object.keys(simGoalInputs).length === 0) {
+        showToast('Sıfırlanacak bir simülasyon yok.');
+        return;
+      }
+      if (simBackup) {
+        state = JSON.parse(JSON.stringify(simBackup));
+      }
+      simBackup = null;
+      simGoalInputs = {};
+      simSelectedGoals = {};
+      saveState();
+      showToast('Simülasyon sıfırlandı; gerçek veriler geri yüklendi.');
+      render();
     }
 
     function renderDashboard() {
@@ -597,10 +820,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-7 flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div>
-                <h2 class="text-sm sm:text-base font-semibold text-slate-100">Kategori Radar Grafiği</h2>
-                <p class="text-xs text-slate-400">Her yeni kategori grafiğe bir köşe ekler. Pasif kalan alanlar zamanla geriler.</p>
+                <h2 class="text-sm sm:text-base font-semibold" style="color: var(--text-strong); opacity: 1;">Kategori Radar Grafiği</h2>
+                <p class="text-xs text-slate-400">Hedef eklediğin her kategori grafiğe otomatik olarak köşe ekler.</p>
               </div>
-              <button id="btn-dash-add-cat" class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0">+ Köşe Ekle</button>
             </div>
             <div class="relative h-72 sm:h-80 w-full mt-auto">
               <canvas id="radar-chart"></canvas>
@@ -652,7 +874,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                   <div class="flex items-center justify-between gap-3 rounded-lg bg-[#080d16] border border-[#18253a] px-3 py-2.5">
                     <div class="min-w-0">
                       <p class="text-xs font-medium text-slate-200 truncate">${escapeHtml(g.title)}</p>
-                      <p class="text-[11px] text-slate-500">${cat ? escapeHtml(cat.name) : 'Genel'}</p>
+                      <p class="text-[11px] text-slate-500 truncate">${g.subtitle ? `${escapeHtml(g.subtitle)} · ` : ''}${cat ? escapeHtml(cat.name) : 'Genel'}</p>
                     </div>
                     <div class="text-right shrink-0">
                       <span class="text-sm font-semibold text-blue-300">${formatNumber(g.totalLogged)}</span>
@@ -665,9 +887,16 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
 
           <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-7">
-            <div class="flex items-center justify-between mb-3.5">
+            <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
               <h3 class="text-sm font-semibold text-slate-100">Hızlı Güncelleme</h3>
-              <button data-goto-tab="quests" class="text-xs text-blue-400 hover:text-blue-300">Tüm Görevler →</button>
+              <div class="flex items-center gap-2">
+                ${state.goals.length > 0 ? (
+                  state.goals.every((g) => g.completedOnDay === state.simDay)
+                    ? `<button data-undo-all class="btn-secondary px-2.5 py-1 rounded-md text-[11px] font-medium">Tümünü Geri Al</button>`
+                    : `<button data-complete-all class="btn-primary px-2.5 py-1 rounded-md text-[11px] font-medium">Tümünü Tamamla</button>`
+                ) : ''}
+                <button data-goto-tab="quests" class="text-xs text-blue-400 hover:text-blue-300">Tüm Görevler →</button>
+              </div>
             </div>
             <div class="space-y-2.5">
               ${state.goals.slice(0, 4).map((g) => renderGoalRow(g, true)).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
@@ -686,11 +915,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return `
         <div class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 flex-wrap mb-1">
+            <div class="flex items-center gap-2 flex-wrap mb-0.5">
               <span class="text-sm font-medium ${done ? 'text-blue-200' : 'text-slate-100'} truncate">${escapeHtml(g.title)}</span>
               <span class="text-[10px] px-2 py-0.5 rounded bg-[#111e33] border border-[#223759] text-blue-300">${escapeHtml(cat.name)}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#101827] text-slate-400">${g.frequency === 'daily' ? 'Günlük' : 'Haftalık'}</span>
             </div>
+            ${g.subtitle ? `<p class="text-xs text-slate-400 mb-1 truncate">${escapeHtml(g.subtitle)}</p>` : ''}
             <div class="flex items-center gap-3 flex-wrap text-xs text-slate-400">
               <span>Dönem: <strong class="text-slate-200 font-medium">${formatNumber(g.progress)} / ${formatNumber(g.target)}</strong> ${escapeHtml(g.unit)}</span>
               <span class="text-blue-300">Toplam: ${formatNumber(g.totalLogged)} ${escapeHtml(g.unit)}</span>
@@ -705,9 +935,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               <div class="flex items-center gap-1">
                 <input type="number" min="1" step="any" data-custom-input="${g.id}" placeholder="Miktar" class="w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
                 <span class="text-[11px] text-slate-400 px-0.5 whitespace-nowrap">${escapeHtml(g.unit)}</span>
-                <button data-custom-add="${g.id}" class="btn-secondary px-2.5 py-1 rounded-md text-xs font-medium">Ekle</button>
+                <button data-custom-sub="${g.id}" class="btn-secondary w-7 h-7 rounded-md text-sm font-medium flex items-center justify-center" title="Miktarı azalt">−</button>
+                <button data-custom-add="${g.id}" class="btn-secondary w-7 h-7 rounded-md text-sm font-medium flex items-center justify-center" title="Miktar ekle">+</button>
               </div>
             ` : `
+              <button data-progress-goal="${g.id}" data-step="-${step}" class="btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-medium" title="${step} ${escapeHtml(g.unit)} azalt">−${step}</button>
               <button data-progress-goal="${g.id}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] font-medium">+${step} ${escapeHtml(g.unit)}</button>
             `}
             ${!done ? `
@@ -716,6 +948,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               <span class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-[#132542] border border-[#2a4a7c] text-blue-200 flex items-center gap-1">
                 <i data-lucide="check" class="w-3.5 h-3.5"></i> Tamam
               </span>
+              <button data-undo-goal="${g.id}" class="btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1" title="İşaretlemeyi geri al">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Geri Al
+              </button>
             `}
             ${!compact ? `
               <button data-edit-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-400 hover:text-blue-300 transition" title="Hedefi veya birimi düzenle">
@@ -755,6 +990,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                   <option value="all">Tüm Kategoriler</option>
                   ${state.categories.map((c) => `<option value="${c.id}" ${questCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
                 </select>
+                ${state.goals.length > 0 ? (
+                  state.goals.every((g) => g.completedOnDay === state.simDay)
+                    ? `<button data-undo-all class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Tümünü Geri Al</button>`
+                    : `<button data-complete-all class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> Tümünü Tamamla</button>`
+                ) : ''}
                 <button id="btn-quests-add-goal" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i> Yeni Görev
                 </button>
@@ -781,12 +1021,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         <div class="panel-card rounded-xl p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
             <div>
-              <h2 class="text-base font-semibold text-slate-100">Kategoriler & Radar Köşeleri</h2>
-              <p class="text-xs text-slate-400">Buraya eklediğin her yeni kategori radar grafiğine yeni bir köşe olarak eklenir.</p>
+              <h2 class="text-base font-semibold text-slate-100">Kategoriler</h2>
+              <p class="text-xs text-slate-400">Oluşturduğun kategoride bir hedef belirlediğinde radar grafiğine otomatik köşe olarak eklenir.</p>
             </div>
             <button id="btn-open-cat-modal" class="btn-primary px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              Yeni Köşe Ekle
+              Yeni Kategori
             </button>
           </div>
 
@@ -818,15 +1058,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                     <div class="h-1.5 rounded-full bg-[#152236] overflow-hidden mb-3">
                       <div class="h-full rounded-full ${isDecaying ? 'bg-slate-500' : 'bg-blue-500'}" style="width:${cat.power}%"></div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-                      <div class="rounded bg-[#0c131f] px-2.5 py-1.5 border border-[#19263b]">
-                        <span class="text-slate-500 block">Günlük Gerileme</span>
-                        <span class="font-medium text-slate-200">-${cat.decayRate} puan</span>
-                      </div>
-                      <div class="rounded bg-[#0c131f] px-2.5 py-1.5 border border-[#19263b]">
-                        <span class="text-slate-500 block">Son Aktivite</span>
-                        <span class="font-medium ${isDecaying ? 'text-slate-400' : 'text-blue-300'}">${idle === 0 ? 'Bugün' : idle + ' gün önce'}</span>
-                      </div>
+                    <div class="rounded bg-[#0c131f] px-2.5 py-1.5 border border-[#19263b] text-[11px] flex items-center justify-between">
+                      <span class="text-slate-500">Son Aktivite</span>
+                      <span class="font-medium ${isDecaying ? 'text-slate-400' : 'text-blue-300'}">${idle === 0 ? 'Bugün' : idle + ' gün önce'}</span>
                     </div>
                   </div>
                   <div class="text-[11px] text-slate-500 flex items-center justify-between pt-2 border-t border-[#18253a]">
@@ -878,8 +1112,15 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
           </div>
 
-          <div class="panel-card rounded-xl p-5 sm:p-6 lg:col-span-5">
-            <h3 class="text-sm font-semibold text-slate-100 mb-4">Ölçüm Özeti</h3>
+          <div class="panel-card rounded-xl p-5 sm:p-6 lg:col-span-5 flex flex-col gap-5">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-100 mb-2">Kategori Radar Ağı</h3>
+              <div class="relative h-64 w-full">
+                <canvas id="archetype-radar-chart"></canvas>
+              </div>
+            </div>
+            <div>
+            <h3 class="text-sm font-semibold text-slate-100 mb-3">Ölçüm Özeti</h3>
             <div class="space-y-4">
               <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3.5">
                 <div class="flex justify-between text-xs mb-1.5">
@@ -909,6 +1150,113 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                   <li>Pasif kalan kategoriler dikkat noktası olarak öne çıkar.</li>
                 </ul>
               </div>
+            </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSimulateView() {
+      const overall = getOverallPower();
+      const rank = getRank(overall);
+      const archetype = computeArchetype();
+      const isSimActive = Boolean(simBackup);
+
+      return `
+        <div class="space-y-5">
+          <!-- Controls -->
+          <div class="panel-card rounded-xl p-5">
+            <div class="flex items-center justify-between gap-3 mb-2 flex-wrap">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-base font-semibold text-slate-100">Simülasyon</h2>
+                <span class="px-2.5 py-0.5 rounded bg-[#111e33] border border-[#243b5e] text-xs font-medium text-blue-300">Simüle Gün: ${state.simDay}</span>
+                ${isSimActive ? `<span class="px-2.5 py-0.5 rounded bg-[#132542] border border-[#2a4a7c] text-[11px] font-medium text-blue-200">Önizleme Aktif</span>` : ''}
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mb-4">
+              Aşağıdan yapmak istediğin hedefleri işaretle (veya günlük miktar yaz), sonra gün ilerletmeye bas. Seçmediklerin pasif sayılıp geriler, seçtiklerin ise her gün düzenli yapılmış gibi gelişir.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button data-sim-skip="1" class="btn-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium">+1 Gün İlerlet</button>
+              <button data-sim-skip="5" class="btn-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium">+5 Gün İlerlet</button>
+              <button data-sim-skip="10" class="btn-primary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium">+10 Gün İlerlet</button>
+              <button id="btn-sim-reset" class="btn-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium">Simülasyonu Sıfırla</button>
+            </div>
+          </div>
+
+          <!-- Summary + Radar Chart -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="panel-card rounded-xl p-5 lg:col-span-5 flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-100 mb-3">Genel Bakış Özeti</h3>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                  <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
+                    <p class="text-[11px] text-slate-400 mb-0.5">Overall</p>
+                    <p class="text-xl font-semibold text-blue-300">${overall} <span class="text-xs text-slate-500">/100</span></p>
+                  </div>
+                  <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
+                    <p class="text-[11px] text-slate-400 mb-0.5">Seviye</p>
+                    <p class="text-xl font-semibold text-slate-100">${rank.code} · <span class="text-xs font-normal text-slate-400">${rank.label}</span></p>
+                  </div>
+                  <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
+                    <p class="text-[11px] text-slate-400 mb-0.5">Denge</p>
+                    <p class="text-xl font-semibold text-slate-100">%${archetype.balanceScore}</p>
+                  </div>
+                  <div class="rounded-lg bg-[#080d16] border border-[#19263b] p-3">
+                    <p class="text-[11px] text-slate-400 mb-0.5">Pasif Alan</p>
+                    <p class="text-xl font-semibold text-slate-100">${archetype.decayingCats.length}</p>
+                  </div>
+                </div>
+                <div class="rounded-lg bg-[#080d16] border border-[#223450] p-3.5">
+                  <p class="text-[11px] text-slate-400 mb-0.5">Tahmini Kişilik Profili</p>
+                  <p class="text-sm font-semibold text-slate-100">${escapeHtml(archetype.name)}</p>
+                  <p class="text-xs text-blue-400 mt-0.5">${escapeHtml(archetype.subtitle)}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card rounded-xl p-5 lg:col-span-7">
+              <h3 class="text-sm font-semibold text-slate-100 mb-2">Simülasyon Radar Ağı</h3>
+              <div class="relative h-72 w-full">
+                <canvas id="sim-radar-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Goals Only Simulator Checklist -->
+          <div class="panel-card rounded-xl p-5">
+            <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-100">Hedeflerim</h3>
+                <p class="text-xs text-slate-400">Hangi hedefleri kaç miktar yapacağını seç, ardından yukarıdan gün ilerlet.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-sim-select-all" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Tümünü Seç</button>
+                <button id="btn-sim-clear-all" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Seçimi Temizle</button>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              ${state.goals.map((g) => {
+                const checked = Boolean(simSelectedGoals[g.id]);
+                const val = simGoalInputs[g.id] || '';
+                return `
+                  <div class="rounded-lg border ${checked ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label class="flex items-start gap-3 min-w-0 cursor-pointer flex-1">
+                      <input type="checkbox" data-sim-check="${g.id}" ${checked ? 'checked' : ''} class="mt-1 w-4 h-4 accent-blue-500 rounded cursor-pointer" />
+                      <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-100 truncate">${escapeHtml(g.title)}</p>
+                        ${g.subtitle ? `<p class="text-xs text-slate-400 truncate">${escapeHtml(g.subtitle)}</p>` : ''}
+                        <p class="text-[11px] text-slate-500 mt-0.5">Hedef: ${formatNumber(g.target)} ${escapeHtml(g.unit)} · ${g.frequency === 'daily' ? 'Günlük' : 'Haftalık'} · <span class="text-blue-300">Toplam: ${formatNumber(g.totalLogged)} ${escapeHtml(g.unit)}</span></p>
+                      </div>
+                    </label>
+                    <div class="flex items-center gap-2 shrink-0 pl-7 sm:pl-0">
+                      <input type="number" min="0" step="any" data-sim-goal-input="${g.id}" value="${val}" placeholder="${formatNumber(g.target)}" class="w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
+                      <span class="text-xs text-slate-400 whitespace-nowrap">${escapeHtml(g.unit)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
             </div>
           </div>
         </div>
@@ -962,7 +1310,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       editingGoalId = goalId;
       const select = document.getElementById('goal-category');
       select.innerHTML = `<option value="__auto__">Otomatik (başlığa göre)</option>` +
-        state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+        state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') +
+        `<option value="__new_cat__">+ Yeni kategori oluştur...</option>`;
+      const newCatWrap = document.getElementById('goal-new-cat-wrap');
+      const newCatInput = document.getElementById('goal-new-cat-name');
+      if (newCatWrap) newCatWrap.classList.add('hidden');
+      if (newCatInput) newCatInput.value = '';
       const autoHint = document.getElementById('goal-auto-hint');
       if (autoHint) autoHint.classList.add('hidden');
 
@@ -976,11 +1329,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         if (g) {
           titleEl.textContent = 'Hedefi Düzenle';
           document.getElementById('goal-title').value = g.title;
+          document.getElementById('goal-subtitle').value = g.subtitle || '';
           document.getElementById('goal-category').value = g.categoryId;
           document.getElementById('goal-frequency').value = g.frequency;
           document.getElementById('goal-target').value = g.target;
           document.getElementById('goal-initial-total').value = g.totalLogged || 0;
-          document.getElementById('goal-power-gain').value = g.powerGain;
           if (presetUnits.includes(g.unit)) {
             unitSelect.value = g.unit;
             customInput.value = '';
@@ -992,9 +1345,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       } else {
         titleEl.textContent = 'Yeni Hedef Ekle';
         document.getElementById('goal-form').reset();
+        document.getElementById('goal-subtitle').value = '';
         document.getElementById('goal-target').value = '30';
         document.getElementById('goal-initial-total').value = '0';
-        document.getElementById('goal-power-gain').value = '5';
         unitSelect.value = 'sayfa';
         customInput.value = '';
         select.value = '__auto__';
@@ -1029,7 +1382,14 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const overall = getOverallPower();
       const rank = getRank(overall);
       document.getElementById('header-rank-pill').textContent = `${rank.code} · ${rank.label}`;
-      document.getElementById('sim-day-label').textContent = `Gün ${state.simDay}`;
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      const dateEl = document.getElementById('header-date-label');
+      if (dateEl) dateEl.textContent = `${dd}.${mm}.${yyyy}`;
+      const streakEl = document.getElementById('header-streak-label');
+      if (streakEl) streakEl.textContent = `Seri: ${state.globalStreak || 0}g`;
 
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.tab === activeTab);
@@ -1046,8 +1406,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         container.innerHTML = renderQuests();
       } else if (activeTab === 'archetype') {
         container.innerHTML = renderArchetypeView();
+        renderArchetypeRadarChart();
       } else if (activeTab === 'log') {
         container.innerHTML = renderLogView();
+      } else if (activeTab === 'simulate') {
+        container.innerHTML = renderSimulateView();
+        renderSimRadarChart();
       }
 
       bindDynamicEvents();
@@ -1057,6 +1421,48 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function bindDynamicEvents() {
       document.querySelectorAll('[data-complete-goal]').forEach((btn) => {
         btn.addEventListener('click', () => completeGoal(btn.dataset.completeGoal));
+      });
+      document.querySelectorAll('[data-undo-goal]').forEach((btn) => {
+        btn.addEventListener('click', () => undoCompleteGoal(btn.dataset.undoGoal));
+      });
+      document.querySelectorAll('[data-complete-all]').forEach((btn) => {
+        btn.addEventListener('click', () => completeAllGoals());
+      });
+      document.querySelectorAll('[data-undo-all]').forEach((btn) => {
+        btn.addEventListener('click', () => undoAllGoals());
+      });
+      document.querySelectorAll('[data-sim-skip]').forEach((btn) => {
+        btn.addEventListener('click', () => advanceDays(Number(btn.dataset.simSkip)));
+      });
+      const simResetBtn = document.getElementById('btn-sim-reset');
+      if (simResetBtn) simResetBtn.addEventListener('click', resetSimulation);
+      const simSelectAll = document.getElementById('btn-sim-select-all');
+      if (simSelectAll) simSelectAll.addEventListener('click', () => {
+        state.goals.forEach((g) => { simSelectedGoals[g.id] = true; });
+        render();
+      });
+      const simClearAll = document.getElementById('btn-sim-clear-all');
+      if (simClearAll) simClearAll.addEventListener('click', () => {
+        simSelectedGoals = {};
+        simGoalInputs = {};
+        render();
+      });
+      document.querySelectorAll('[data-sim-check]').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          simSelectedGoals[chk.dataset.simCheck] = e.target.checked;
+        });
+      });
+      document.querySelectorAll('[data-sim-goal-input]').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const id = inp.dataset.simGoalInput;
+          const v = Number(e.target.value);
+          if (v > 0) {
+            simGoalInputs[id] = v;
+            simSelectedGoals[id] = true;
+          } else {
+            delete simGoalInputs[id];
+          }
+        });
       });
       document.querySelectorAll('[data-progress-goal]').forEach((btn) => {
         btn.addEventListener('click', () => logGoalProgress(btn.dataset.progressGoal, Number(btn.dataset.step)));
@@ -1071,6 +1477,18 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             return;
           }
           logGoalProgress(id, val);
+        });
+      });
+      document.querySelectorAll('[data-custom-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.customSub;
+          const input = document.querySelector(`[data-custom-input="${id}"]`);
+          const val = input ? Number(input.value) : 0;
+          if (!val || val <= 0) {
+            showToast('Lütfen azaltılacak miktarı gir.');
+            return;
+          }
+          logGoalProgress(id, -val);
         });
       });
       document.querySelectorAll('[data-edit-goal]').forEach((btn) => {
@@ -1088,9 +1506,6 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           render();
         });
       });
-
-      const dashAddCat = document.getElementById('btn-dash-add-cat');
-      if (dashAddCat) dashAddCat.addEventListener('click', openCatModal);
 
       const openCatBtn = document.getElementById('btn-open-cat-modal');
       if (openCatBtn) openCatBtn.addEventListener('click', openCatModal);
@@ -1147,10 +1562,6 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       });
     });
 
-    document.getElementById('btn-skip-1').addEventListener('click', () => advanceDays(1));
-    document.getElementById('btn-skip-5').addEventListener('click', () => advanceDays(5));
-    document.getElementById('btn-skip-10').addEventListener('click', () => advanceDays(10));
-
     document.getElementById('btn-open-goal-modal').addEventListener('click', () => openGoalModal(null));
     document.getElementById('goal-unit').addEventListener('change', syncCustomUnitVisibility);
     document.getElementById('goal-title').addEventListener('input', (e) => {
@@ -1172,6 +1583,14 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     });
     document.getElementById('goal-category').addEventListener('change', (e) => {
       const hint = document.getElementById('goal-auto-hint');
+      const newCatWrap = document.getElementById('goal-new-cat-wrap');
+      if (newCatWrap) {
+        if (e.target.value === '__new_cat__') {
+          newCatWrap.classList.remove('hidden');
+        } else {
+          newCatWrap.classList.add('hidden');
+        }
+      }
       if (!hint) return;
       if (e.target.value !== '__auto__') {
         hint.classList.add('hidden');
@@ -1193,12 +1612,37 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     document.getElementById('goal-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const title = document.getElementById('goal-title').value.trim();
+      const subtitle = document.getElementById('goal-subtitle').value.trim();
       if (!title) {
         showToast('Lütfen bir hedef adı gir.');
         return;
       }
       const rawCategoryId = document.getElementById('goal-category').value;
-      let detectedCat = rawCategoryId === '__auto__' ? autoDetectCategory(title) : getCategory(rawCategoryId);
+      let detectedCat = null;
+      if (rawCategoryId === '__new_cat__') {
+        const newName = (document.getElementById('goal-new-cat-name').value || '').trim();
+        if (!newName) {
+          showToast('Lütfen yeni kategori adını yaz.');
+          return;
+        }
+        detectedCat = state.categories.find((c) => c.name.toLocaleLowerCase('tr-TR') === newName.toLocaleLowerCase('tr-TR'));
+        if (!detectedCat) {
+          detectedCat = {
+            id: uid('cat'),
+            name: newName,
+            power: 35,
+            peakPower: 35,
+            lastCompletedDay: state.simDay,
+            decayRate: 3.0,
+            streak: 0,
+            completedCount: 0,
+          };
+          state.categories.push(detectedCat);
+          addLog(`Yeni kategori köşesi eklendi: ${detectedCat.name}.`, 'gain');
+        }
+      } else {
+        detectedCat = rawCategoryId === '__auto__' ? autoDetectCategory(title) : getCategory(rawCategoryId);
+      }
       if (!detectedCat) {
         const lowerTitle = title.toLocaleLowerCase('tr-TR');
         let fallbackName = 'Genel';
@@ -1228,12 +1672,13 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const customUnit = document.getElementById('goal-custom-unit').value.trim();
       const unit = rawUnit === '__custom__' ? (customUnit || 'adet') : rawUnit;
       const initialTotal = Math.max(0, Number(document.getElementById('goal-initial-total').value) || 0);
-      const powerGain = Math.max(1, Number(document.getElementById('goal-power-gain').value) || 5);
+      const powerGain = frequency === 'weekly' ? 3.5 : 1.2;
 
       if (editingGoalId) {
         const g = state.goals.find((x) => x.id === editingGoalId);
         if (g) {
           g.title = title;
+          g.subtitle = subtitle;
           g.categoryId = categoryId;
           g.frequency = frequency;
           g.target = target;
@@ -1247,6 +1692,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         state.goals.unshift({
           id: uid('goal'),
           title,
+          subtitle,
           categoryId,
           frequency,
           unit,
@@ -1264,7 +1710,6 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       e.target.reset();
       document.getElementById('goal-initial-total').value = '0';
       document.getElementById('goal-target').value = '30';
-      document.getElementById('goal-power-gain').value = '5';
       closeGoalModal();
       saveState();
       render();
@@ -1274,7 +1719,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       e.preventDefault();
       const name = document.getElementById('cat-name').value.trim();
       const power = Math.min(100, Math.max(5, Number(document.getElementById('cat-power').value) || 35));
-      const decayRate = Number(document.getElementById('cat-decay').value) || 3.5;
+      const decayRate = 3.0;
       if (!name) return;
 
       state.categories.push({

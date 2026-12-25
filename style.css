@@ -1,8 +1,8 @@
 :root {
       color-scheme: dark;
-      --bg-base: #060a10;
-      --bg-surface: #0c131f;
-      --bg-alt: #080d16;
+      --bg-base: #020408;
+      --bg-surface: #090e17;
+      --bg-alt: #060a11;
       --bg-hover: #132035;
       --border-main: #1c2b42;
       --border-soft: #18253a;
@@ -43,6 +43,9 @@
       color: var(--text-primary);
       min-height: 100vh;
       transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    h1, h2, h3 {
+      color: var(--text-strong) !important;
     }
     .panel-card {
       background-color: var(--bg-surface);
